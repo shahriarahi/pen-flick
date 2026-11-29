@@ -2,9 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    // Too old to run the game: Chromium before 60 (keep in step with android.minWebViewVersion
+    // in capacitor.config.json). Capacitor already checks that natively, but on Android 7 it
+    // reads Chrome's version even when Chrome is disabled and an older WebView is in use,
+    // so the page also checks the engine it is actually running in. Plain ES5 on purpose.
+    (function () {
+      var m = /Chrome\/(\d+)/.exec(navigator.userAgent);
+      if (m && +m[1] < 60) location.replace('webview-too-old.html');
+    })();
+  </script>
   <!-- viewport-fit=cover lets the game use the whole phone screen; style.css keeps
        the UI clear of notches and rounded corners with the safe-area insets. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- The page is dark already; this stops Android's WebView from auto-darkening it in dark mode. -->
+  <meta name="color-scheme" content="dark" />
   <title>Pen Flick — Desk Duel</title>
   <link rel="stylesheet" href="vendor/fonts.css" />
   <link rel="stylesheet" href="style.css" />

@@ -7,7 +7,7 @@
     "errorPath": "webview-too-old.html"
   },
   "android": {
-    "minWebViewVersion": 88
+    "minWebViewVersion": 60
   },
   "plugins": {
     "SystemBars": {

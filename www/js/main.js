@@ -74,6 +74,19 @@
     btnSetup: $('btn-setup'),
   };
 
+  // Android's font-size setting reaches the WebView as a text zoom that multiplies every
+  // font size; style.css uses --text-zoom to keep the HUD inside the desk margins. A new
+  // setting recreates the activity (fontScale isn't in its configChanges), so once is enough.
+  (function measureTextZoom() {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;font-size:100px;line-height:1';
+    probe.textContent = 'X';
+    document.body.appendChild(probe);
+    const zoom = probe.getBoundingClientRect().height / 100;
+    document.body.removeChild(probe);
+    if (zoom > 0) document.documentElement.style.setProperty('--text-zoom', zoom.toFixed(3));
+  })();
+
   const renderer = PG.createRenderer(ui.canvas, ui.stage);
 
   /* ---------------- game state ---------------- */
@@ -416,11 +429,33 @@
 
   /* ---------------- main loop ---------------- */
 
+  // Slow phones: if frames average over SLOW_FRAME_MS (under ~30 fps) for
+  // SLOW_CHECK_FRAMES frames, the board is drawn at a lower resolution, once.
+  // Only aiming and moving-pen frames count: in SETUP and AI_THINK the AI may
+  // spend part of each frame rehearsing, which says nothing about drawing.
+  const SLOW_FRAME_MS = 34;
+  const SLOW_CHECK_FRAMES = 120;
+  const frameStats = { frames: 0, ms: 0, done: false };
+
+  function watchFrameRate(dt) {
+    if (frameStats.done || (game.state !== STATE.PLAYER_AIM && game.state !== STATE.SIMULATING)) return;
+    frameStats.frames++;
+    frameStats.ms += dt;
+    if (frameStats.frames < SLOW_CHECK_FRAMES) return;
+    if (frameStats.ms / frameStats.frames > SLOW_FRAME_MS) {
+      frameStats.done = true;
+      renderer.reduceResolution();
+    }
+    frameStats.frames = 0;
+    frameStats.ms = 0;
+  }
+
   let last = performance.now();
   let acc = 0;
   function frame(now) {
     const dt = Math.min(now - last, 100);
     last = now;
+    watchFrameRate(dt);
     acc += dt;
     let ticks = 0;
     while (acc >= P.TICK_MS && ticks < 6) {
@@ -570,5 +605,5 @@
   requestAnimationFrame(frame);
 
   // Handy for tweaking from the dev-tools console, e.g. PenGame.debug.game
-  PG.debug = { game, STATE };
+  PG.debug = { game, STATE, frameStats, renderer };
 })((window.PenGame = window.PenGame || {}));

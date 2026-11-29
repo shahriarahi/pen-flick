@@ -125,11 +125,16 @@
    * silhouette never shows through gaps in the pen artwork. (Shadow offsets are
    * in device pixels and ignore rotation, so the shadow always falls
    * bottom-right no matter how the pen is turned.)
+   *
+   * The pen is drawn at `ps` device pixels per unit, rotated by `angle` (see
+   * drawPenAt), so "FAR device pixels to the left" is the local offset below.
+   * Working it out instead of reading ctx.getTransform() keeps this running on
+   * WebViews older than Chromium 68, which don't have getTransform.
    */
-  function castShadow(ctx, def, color, blur, ox, oy) {
-    const m = ctx.getTransform();
+  function castShadow(ctx, def, color, blur, ox, oy, ps, angle) {
+    const d = FAR / ps;
     ctx.save();
-    ctx.setTransform(m.a, m.b, m.c, m.d, m.e - FAR, m.f);
+    ctx.translate(-d * Math.cos(angle), d * Math.sin(angle));
     ctx.shadowColor = color;
     ctx.shadowBlur = blur;
     ctx.shadowOffsetX = ox + FAR;
@@ -634,6 +639,8 @@
     const ctx = canvas.getContext('2d');
     let px = 1; // device pixels per world unit
     let background = null;
+    let maxDpr = 2; // canvas pixels per CSS pixel, at most (reduceResolution lowers it)
+    let sizeKey = ''; // the size resize() last laid out, so unchanged sizes are skipped
 
     /** Draws one pen at a world position/rotation. */
     function drawPenAt(c, def, cw, x, y, angle, opts) {
@@ -647,10 +654,10 @@
       c.globalAlpha = opts.alpha == null ? 1 : opts.alpha;
       setLight(angle);
 
-      castShadow(c, def, 'rgba(0,0,0,0.55)', 8 * ps * lift, 5 * ps * lift, 7 * ps * lift);
+      castShadow(c, def, 'rgba(0,0,0,0.55)', 8 * ps * lift, 5 * ps * lift, 7 * ps * lift, ps, angle);
       if (opts.glow) {
-        castShadow(c, def, cw.glow, 22 * ps * opts.glow, 0, 0);
-        castShadow(c, def, cw.glow, 8 * ps * opts.glow, 0, 0);
+        castShadow(c, def, cw.glow, 22 * ps * opts.glow, 0, 0, ps, angle);
+        castShadow(c, def, cw.glow, 8 * ps * opts.glow, 0, 0, ps, angle);
       }
       DRAWERS[def.style](c, def, cw, ps);
       c.restore();
@@ -813,6 +820,10 @@
       const cs = getComputedStyle(box);
       const innerW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const innerH = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      const key = innerW + 'x' + innerH + '@' + dpr;
+      if (key === sizeKey) return; // nothing changed (the polling fallback calls this often)
+      sizeKey = key;
       const gutter = 16;
       const availW = Math.max(300, innerW - gutter * 2);
       const availH = Math.max(200, innerH - gutter * 2);
@@ -823,11 +834,21 @@
       stage.style.height = cssH + 'px';
       canvas.style.width = cssW + 'px';
       canvas.style.height = cssH + 'px';
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssH * dpr);
       px = canvas.width / VIEW.width;
       buildBackground();
+    }
+
+    /**
+     * Draws the board at one canvas pixel per CSS pixel (up to 4x fewer pixels
+     * per frame) for phones that can't keep up. Returns false if it already is.
+     */
+    function reduceResolution() {
+      if (maxDpr === 1 || (window.devicePixelRatio || 1) <= 1) return false;
+      maxDpr = 1;
+      resize();
+      return true;
     }
 
     /** World units per CSS pixel on screen (grows as the board shrinks). */
@@ -1097,9 +1118,15 @@
 
     // Watching the container (not just the window) also catches inset changes,
     // which the Android app may report a moment after the page loads.
-    new ResizeObserver(resize).observe(stage.parentElement);
+    // WebViews before Chromium 64 have no ResizeObserver, so they poll instead.
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(resize).observe(stage.parentElement);
+    } else {
+      window.addEventListener('resize', resize);
+      setInterval(resize, 500);
+    }
     resize();
 
-    return { render, resize, toWorld, worldUnitsPerPixel, drawPenPreview };
+    return { render, resize, reduceResolution, toWorld, worldUnitsPerPixel, drawPenPreview };
   };
 })((window.PenGame = window.PenGame || {}));

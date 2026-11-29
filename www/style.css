@@ -1,8 +1,15 @@
 /* ==========================================================================
    Pen Flick — layout & UI styles (the game world itself is drawn on canvas)
+
+   Old Android WebViews: the app runs on WebView 60+ (capacitor.config.json),
+   so newer CSS always comes with a fallback that Chromium 60 understands:
+   flex spacing uses margins instead of `gap` (84+), grids also set
+   `grid-gap`, `inset` (87+) is spelled out, every clamp() (79+) follows a
+   plain size, and env() (69+) only appears inside @supports.
    ========================================================================== */
 
 :root {
+  color-scheme: dark; /* the page is already dark: no WebView auto-darkening */
   --text: #f4efe6;
   --muted: #b8b0a2;
   --panel: rgba(22, 20, 18, 0.92);
@@ -13,12 +20,27 @@
   --ai: #ff6b6b;
   --font: 'Fredoka', 'Segoe UI', system-ui, -apple-system, sans-serif;
 
+  /* Android's font-size setting, which the WebView applies as a text zoom on font sizes
+     only (main.js measures it; em widths don't follow it). The menus honour it and widen
+     their text columns by it; the HUD on the desk's fixed margins divides it back out. */
+  --text-zoom: 1;
+
   /* Screen areas covered by a notch, rounded corners or system bars (0 on desktop).
      The Android app injects --safe-area-inset-*; env() covers mobile browsers. */
-  --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
-  --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
-  --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-  --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --inset-top: var(--safe-area-inset-top, 0px);
+  --inset-right: var(--safe-area-inset-right, 0px);
+  --inset-bottom: var(--safe-area-inset-bottom, 0px);
+  --inset-left: var(--safe-area-inset-left, 0px);
+}
+
+/* A WebView without env() would treat every padding that uses these as invalid (0). */
+@supports (padding: env(safe-area-inset-top, 0px)) {
+  :root {
+    --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+    --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  }
 }
 
 * { box-sizing: border-box; }
@@ -71,10 +93,12 @@ html, body {
   align-items: center;
   padding: 0 14px;
   pointer-events: none;
-  font-size: clamp(11px, 1.5vw, 16px);
+  font-size: calc(13px / var(--text-zoom));
+  font-size: calc(clamp(11px, 1.5vw, 16px) / var(--text-zoom));
 }
 
-.hud-side { display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; }
+.hud-side { display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.hud-side > * + * { margin-left: 8px; }
 .hud-ai { justify-content: flex-end; }
 .hud-side small { color: var(--muted); font-size: 0.82em; overflow: hidden; text-overflow: ellipsis; }
 .hud-name { font-weight: 600; }
@@ -103,10 +127,10 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
   padding: 0 14px;
   pointer-events: none;
-  font-size: clamp(10px, 1.3vw, 14px);
+  font-size: calc(12px / var(--text-zoom));
+  font-size: calc(clamp(10px, 1.3vw, 14px) / var(--text-zoom));
   color: var(--muted);
 }
 .turn-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -120,6 +144,7 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 8px;
   padding: 3px 12px;
+  margin-left: 10px;
   cursor: pointer;
   flex: none;
 }
@@ -132,7 +157,8 @@ html, body {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  font-size: clamp(28px, 6.5vw, 76px);
+  font-size: calc(6.5vw / var(--text-zoom));
+  font-size: calc(clamp(28px, 6.5vw, 76px) / var(--text-zoom));
   font-weight: 700;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -156,7 +182,10 @@ html, body {
 
 .overlay {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -183,6 +212,7 @@ html, body {
 
 .title {
   margin: 0 0 4px;
+  font-size: 36px;
   font-size: clamp(28px, 5vw, 44px);
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -210,14 +240,16 @@ html, body {
   color: #e9dcc4;
 }
 
-/* Pen cards */
+/* Pen cards: as many columns as fit 200px cards (scaled with the system font) — 3 on
+   phones in landscape, fewer on narrow screens or with large text. min() (79+) keeps a
+   card from outgrowing the panel. */
 .pen-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(calc(200px * var(--text-zoom)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(calc(200px * var(--text-zoom)), 100%), 1fr));
+  grid-gap: 12px;
   gap: 12px;
 }
-@media (max-width: 760px) { .pen-cards { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 480px) { .pen-cards { grid-template-columns: 1fr; } }
 
 .pen-card {
   font: inherit;
@@ -249,8 +281,9 @@ html, body {
 
 .stat {
   display: grid;
-  grid-template-columns: 92px 1fr;
+  grid-template-columns: calc(92px * var(--text-zoom)) 1fr; /* the label column */
   align-items: center;
+  grid-gap: 8px;
   gap: 8px;
   font-size: 12px;
   color: #f0e3cc;
@@ -259,10 +292,11 @@ html, body {
 .stat .bar { height: 7px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
 .stat .bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #f6d28b, #f0b44c); }
 
-/* Difficulty selector */
-.diff-row { display: flex; gap: 10px; flex-wrap: wrap; }
+/* Difficulty selector: 10px between buttons (each has 5px margin; the row cancels the outer 5px) */
+.diff-row { display: flex; flex-wrap: wrap; margin: -5px; }
 .diff {
   flex: 1 1 120px;
+  margin: 5px;
   font: inherit;
   font-weight: 600;
   font-size: 16px;
@@ -327,8 +361,9 @@ kbd {
 .btn-primary:hover, .btn-secondary:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .btn-primary:active, .btn-secondary:active { transform: translateY(1px); }
 
-.btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
-.btn-row .btn-primary { margin: 0; display: inline-block; }
+.btn-row { display: flex; justify-content: center; flex-wrap: wrap; margin: 12px -6px -6px; }
+.btn-row > button { margin: 6px; }
+.btn-row .btn-primary { display: inline-block; }
 
 .go-reason { font-size: 18px; margin: 8px 0 4px; }
 #go-title.win  { color: #8ff0b5; }
