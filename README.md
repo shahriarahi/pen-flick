@@ -33,8 +33,9 @@ To try it on a phone, turn on *Developer options → USB debugging* and plug it 
 lists it next to the Run button. For the Play Store, use *Build → Generate Signed App Bundle*.
 
 On phones, the grab area around your pen widens to finger size (`TOUCH_TARGET_PX` in `config.js`).
-The app needs Android 7.0+ with Android System WebView 88 or newer; on an older WebView it shows
-`www/webview-too-old.html`, which links to the WebView update in the Play Store.
+The app requires Android 7.0 (API 24) or later and a WebView based on Chromium 60 or later.
+The active provider can be Chrome or Android System WebView, depending on the device. If the
+WebView is too old, the app shows an update page with Play Store links for both providers.
 
 The app ID is `io.github.shahriarahi.penflick` (in `capacitor.config.json` and
 `android/app/build.gradle`). It can't be changed after the first Play Store upload.
