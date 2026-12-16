@@ -13,8 +13,9 @@
 (function (PG) {
   'use strict';
 
-  // The human player's name, shown in the menu, HUD, pen tag and results.
-  PG.PLAYER_NAME = 'Rahi';
+  // The human player's name, shown in the menu, HUD, pen tag and results. main.js fills it
+  // in from the name box on the menu (saved on the device); empty shows "You" instead.
+  PG.PLAYER_NAME = '';
 
   /* ------------------------------------------------------------------------
      World / desk geometry

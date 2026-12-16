@@ -240,6 +240,30 @@ html, body {
   color: #e9dcc4;
 }
 
+/* Name box: the label sits beside the field, or above it when the panel is narrow. */
+.name-row { display: flex; flex-wrap: wrap; align-items: center; margin: -4px 0 4px; }
+.name-row > span {
+  margin: 4px 14px 4px 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e9dcc4;
+}
+.name-row input {
+  flex: 0 1 280px;
+  min-width: 0;
+  font: inherit;
+  font-size: 17px;
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+}
+.name-row input:focus { outline: none; border-color: var(--accent); }
+.name-row input::placeholder { color: var(--muted); opacity: 0.7; }
+
 /* Pen cards: as many columns as fit 200px cards (scaled with the system font) — 3 on
    phones in landscape, fewer on narrow screens or with large text. min() (79+) keeps a
    card from outgrowing the panel. */

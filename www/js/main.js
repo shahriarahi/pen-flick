@@ -41,7 +41,8 @@
   });
 
   const FALL_MS = 800;
-  const NAME = PG.PLAYER_NAME || 'Player';
+  const NAME_KEY = 'penflick.playerName'; // localStorage key for the name typed on the menu
+  const MAX_NAME_CHARS = 16; // keep in step with maxlength on #player-name in index.html
   // How to cancel an aim: Esc in a browser, the back button in the Android app.
   const CANCEL_HINT = PG.native.isApp ? 'Back cancels' : 'Esc cancels';
 
@@ -57,6 +58,7 @@
     hudPlayerName: $('hud-player-name'),
     hudPlayerPen: $('hud-player-pen'),
     greeting: $('greeting'),
+    nameInput: $('player-name'),
     hudAiPen: $('hud-ai-pen'),
     hudAiName: $('hud-ai-name'),
     banner: $('turn-banner'),
@@ -164,6 +166,7 @@
     game.shake = 0;
     game.shooter = first;
 
+    ui.hudPlayerName.textContent = PG.PLAYER_NAME || 'You';
     ui.hudPlayerPen.textContent = playerDef.name;
     ui.hudAiPen.textContent = aiDef.name;
     ui.hudAiName.textContent = `Computer (${AIS[game.settings.difficulty].label})`;
@@ -503,7 +506,8 @@
 
   function showGameOver() {
     const won = game.outcome.winner === 'player';
-    ui.goTitle.textContent = won ? `You Win, ${NAME}!` : `Unlucky, ${NAME}!`;
+    const who = PG.PLAYER_NAME ? `, ${PG.PLAYER_NAME}` : '';
+    ui.goTitle.textContent = won ? `You Win${who}!` : `Unlucky${who}!`;
     ui.goTitle.className = 'title ' + (won ? 'win' : 'lose');
     ui.goReason.textContent = game.outcome.reason;
     ui.goStats.textContent =
@@ -567,8 +571,50 @@
     ui.diffDesc.textContent = AIS[key].description;
   }
 
-  ui.greeting.textContent = `Welcome back, ${NAME}`;
-  ui.hudPlayerName.textContent = NAME;
+  /* ---------------- player name (typed on the menu, saved on this device) ---------------- */
+
+  /**
+   * Tidies a typed (or saved) name before the game shows and stores it.
+   * Returns '' for "no name", which the game shows as "You".
+   */
+  function cleanName(raw) {
+    const name = String(raw || '')
+      // Invisible marks a paste can bring along: zero-width space, direction marks and overrides,
+      // word joiner, BOM. Not U+200C/U+200D: emoji sequences and some scripts (Bengali, Persian) need them.
+      .replace(/[​‎‏‪-‮⁠⁦-⁩﻿]/g, '')
+      .replace(/\s+/g, ' ') // tabs, newlines and runs of spaces become one space
+      .replace(/[\u0000-\u001F\u007F]/g, '') // any other control characters
+      .trim();
+    // Cut by character, not UTF-16 unit, so an emoji is never split in half.
+    return Array.from(name).slice(0, MAX_NAME_CHARS).join('').trim();
+  }
+
+  function loadName() {
+    try {
+      return localStorage.getItem(NAME_KEY) || '';
+    } catch (err) {
+      return ''; // storage blocked (some private-browsing modes)
+    }
+  }
+
+  function setName(raw) {
+    PG.PLAYER_NAME = cleanName(raw);
+    try {
+      localStorage.setItem(NAME_KEY, PG.PLAYER_NAME);
+    } catch (err) {
+      // storage blocked: the name lasts until the page closes
+    }
+  }
+
+  PG.PLAYER_NAME = cleanName(loadName());
+  ui.nameInput.value = PG.PLAYER_NAME;
+  ui.greeting.textContent = PG.PLAYER_NAME ? `Welcome back, ${PG.PLAYER_NAME}` : 'Welcome!';
+  ui.nameInput.addEventListener('input', () => setName(ui.nameInput.value));
+  // When the field loses focus, show the name as it was saved (tidied by cleanName).
+  ui.nameInput.addEventListener('change', () => (ui.nameInput.value = PG.PLAYER_NAME));
+  ui.nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') ui.nameInput.blur(); // closes the phone keyboard
+  });
 
   ui.btnStart.addEventListener('click', startMatch);
   ui.btnAgain.addEventListener('click', startMatch);

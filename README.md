@@ -32,6 +32,28 @@ npm run open         # open android/ in Android Studio, then press Run
 To try it on a phone, turn on *Developer options → USB debugging* and plug it in. Android Studio
 lists it next to the Run button. For the Play Store, use *Build → Generate Signed App Bundle*.
 
+### Sharing an APK
+
+A signed release APK can be sent to friends and installed directly (they allow "Install unknown
+apps" when asked). Release signing reads `android/keystore.properties`, which git ignores:
+
+```properties
+storeFile=C\:/path/outside/the/repo/penflick.jks
+storePassword=...
+keyAlias=penflick
+keyPassword=...
+```
+
+```bash
+npm run sync
+cd android && ./gradlew assembleRelease   # -> android/app/build/outputs/apk/release/app-release.apk
+```
+
+Keep the keystore and its passwords backed up: every update must be signed with the same key, and
+raise `versionCode` in `android/app/build.gradle` for each new version. Without `keystore.properties`
+the build makes an unsigned APK that phones refuse to install. A phone that has the debug build from
+Android Studio must uninstall it before installing the release build, because the keys differ.
+
 On phones, the grab area around your pen widens to finger size (`TOUCH_TARGET_PX` in `config.js`).
 The app requires Android 7.0 (API 24) or later and a WebView based on Chromium 60 or later.
 The active provider can be Chrome or Android System WebView, depending on the device. If the
@@ -62,6 +84,7 @@ The app ID is `io.github.shahriarahi.penflick` (in `capacitor.config.json` and
 - **Fair starts:** the first move alternates between you and the computer. The starting layout is re-rolled
   until the first shooter has no knockout on the opening shot.
 - Turn-based play: input is locked until both pens come to a complete stop.
+- Your name: type it on the menu and it's remembered on that device. Leave it empty to play as "You".
 
 ## Project structure
 
@@ -69,7 +92,7 @@ The app ID is `io.github.shahriarahi.penflick` (in `capacitor.config.json` and
 www/index.html      page, menus and HUD
 www/style.css       UI styling (including safe areas for phone notches)
 www/js/utils.js     math and colour helpers
-www/js/config.js    ALL tuning: pen physics, flick strength, AI settings, player name
+www/js/config.js    ALL tuning: pen physics, flick strength, AI settings
 www/js/native.js    Android app glue: detects the app, handles the back button
 www/js/physics.js   Matter.js world, pen bodies, flick impulses, fall-off test
 www/js/renderer.js  canvas drawing: desk, pens, aiming UI, effects
