@@ -47,7 +47,10 @@
           const job = w.job;
           w.job = null;
           if (job && job.id === e.data.id) {
-            if (e.data.error) return fail();
+            if (e.data.error) {
+              job.failed = true; // already detached from w, so fail() can't see it
+              return fail();
+            }
             job.value = e.data.value;
             job.done = true;
           }
